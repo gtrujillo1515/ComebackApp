@@ -4,7 +4,7 @@
 
 A one-tap burger-stacking arcade game. Open `index.html` in any browser (no build step, works offline).
 
-**Stack It Up! 2** (`v2/index.html`, published at `/v2/`) adds a drop timer, three levels (Seattle streets,
+**Stack It Up! 2** (`v2/index.html`, published at the site root and `/v2/`; the original moves to `/classic/`) adds a drop timer, three levels (Seattle streets,
 Tacoma skyline, the Mount Rainier climb), three lives, and a two-player head-to-head mode on one screen.
 
 ## Comeback
