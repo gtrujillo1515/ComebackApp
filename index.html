@@ -25,7 +25,7 @@
            font-size: 15px; cursor: pointer; box-shadow: 0 3px 0 var(--ink); display: none; align-items: center; gap: 6px; }
   #fresh.show { display: flex; }
   #fresh:active { transform: translateY(3px); box-shadow: none; }
-  #fresh:disabled { background: #bdbdbd; color: #555; cursor: default; }
+  #fresh.off { background: #bdbdbd; color: #555; }
   #fresh.ready { animation: pulse .6s infinite alternate; }
   @keyframes pulse { to { transform: scale(1.1); } }
   .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -736,10 +736,18 @@
       this.burst(VW / 2, this.baseY - this.stackH, 30, [RED, '#fff', '#ffc72c']);
     }
     useFresh() {
-      if (this.mode !== 'solo' || this.state !== 'play' || this.fresh <= 0 || this.top.w >= BASE_W) return;
+      // Usable while playing and during the short pause after a miss; a refused tap says why.
+      if (this.mode !== 'solo' || app.state !== 'play' || (this.state !== 'play' && this.state !== 'wait')) return;
+      const y = this.baseY - this.stackH - 96;
+      const why = this.fresh <= 0 ? 'NO FRESH BUNS LEFT' : this.top.w >= BASE_W ? 'STACK IS ALREADY FULL WIDTH' : '';
+      if (why) {
+        if (!this.pops.some(q => q.text === why)) { this.pop(why, VW / 2, y, '#ffc72c', 22); if (this.fresh <= 0) this.pop('EARN ONE EVERY 3 BURGERS', VW / 2, y + 28, '#fff', 16); sfx.miss(); }
+        return;
+      }
       this.fresh--; this.freshBun(); sfx.burger(); buzz([20, 30, 20]);
       this.pop('FRESH BUN!', VW / 2, this.baseY - this.stackH - 30, '#fff', 28);
-      this.spawn(); app.changed();
+      if (this.state === 'play') this.spawn();
+      app.changed();
     }
     update(dt) {
       this.t += dt;
@@ -968,12 +976,20 @@
       else if (this.state === 'paused' && force !== true) { this.state = 'play'; show(null); last = performance.now(); }
       this.changed();
     },
+    freshUI() {                                             // refreshed every frame so the button can never show a stale state
+      const g = games[0], fb = $('fresh');
+      if (this.mode !== 'solo' || !g.top) return;
+      const ok = this.state === 'play' && (g.state === 'play' || g.state === 'wait') && g.fresh > 0 && g.top.w < BASE_W;
+      if (fb.classList.contains('off') === ok) fb.classList.toggle('off', !ok);
+      const ready = ok && g.top.w < BASE_W * 0.4;
+      if (fb.classList.contains('ready') !== ready) fb.classList.toggle('ready', ready);
+      const n = String(g.fresh); if ($('freshN').textContent !== n) $('freshN').textContent = n;
+    },
     changed() {
       const g = games[0], fb = $('fresh'), solo = this.mode === 'solo' && this.state !== 'menu';
       fb.classList.toggle('show', solo);
       $('freshN').textContent = g.fresh;
-      fb.disabled = !(this.state === 'play' && g.state === 'play' && g.fresh > 0 && g.top.w < BASE_W);
-      fb.classList.toggle('ready', !fb.disabled && g.top.w < BASE_W * 0.4);
+      this.freshUI();
       $('pause').style.visibility = this.mode === 'online' ? 'hidden' : 'visible';
       if (this.mode === 'online' && (this.state === 'play' || this.state === 'countdown')) net.send('state', g.snapshot());
     }
@@ -1126,6 +1142,7 @@
   function frame(now) {
     const dt = Math.min(0.033, (now - last) / 1000); last = now;
     if (app.state !== 'paused') for (const g of games) g.update(dt);
+    app.freshUI();
     if (app.state === 'countdown') {
       const before = Math.ceil(app.count); app.count -= dt;
       if (Math.ceil(app.count) !== before && app.count > 0) beep(440, 0.1, 'square', 0.08);
